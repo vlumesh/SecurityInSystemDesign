@@ -1,0 +1,74 @@
+Security in System Design: Key Considerations for Architects
+
+When designing a system, we often focus on scalability, performance, reliability, and availability. But security deserves the same attention from day one.
+Security is not just about adding authentication, encryption, or firewalls. It is about understanding potential risks and building the right controls into every layer of the architecture.
+Here are the key areas I believe every architect should consider:
+
+1. CIA Triad: Foundation of Security
+
+Confidentiality: Ensure sensitive data is accessible only to authorized users.
+Integrity: Protect data from unauthorized changes.
+Availability: Keep systems accessible even during failures or attacks.
+
+2. Threat Modeling
+
+Identify critical assets, potential threats, attack surfaces, and trust boundaries.
+Use frameworks like STRIDE to identify security risks early in the design phase.
+
+3. Authentication and Authorization
+
+Authentication: Verify who is accessing the system.
+Authorization: Control what they are allowed to access or perform.
+Apply MFA, RBAC, and least-privilege access where appropriate.
+
+4. API and Microservices Security
+
+Secure APIs using authentication, authorization, input validation, and rate limiting.
+Protect service-to-service communication using TLS or mTLS.
+Never assume internal services are automatically trusted.
+
+5. Data Security
+
+Encrypt sensitive data in transit and at rest.
+Protect credentials, API keys, and certificates using secure secret management.
+Avoid exposing sensitive information through APIs or logs.
+
+6. Infrastructure and Network Security
+
+Use firewalls, network segmentation, private endpoints, and secure configurations.
+Minimize exposed ports and services.
+Regularly patch systems and dependencies.
+
+7. Common Security Threats
+
+DDoS: Overwhelms systems and affects availability.
+Man-in-the-Middle: Intercepts communication between systems.
+SQL Injection: Exploits insecure database queries.
+Spoofing: Impersonates trusted users or services.
+
+Understanding these threats helps us choose the right security controls.
+
+8. Security in SDLC: Shift Left
+
+Requirements: Identify security needs and risks.
+Design: Perform threat modeling and define security controls.
+Development: Follow secure coding practices.
+Testing: Use SAST, DAST, SCA, and penetration testing.
+Deployment: Secure infrastructure, configurations, and secrets.
+Operations: Continuously monitor, patch, and respond to threats.
+
+9. Security Architecture Principles
+
+Security by Design: Consider security from the beginning.
+Defense in Depth: Implement multiple layers of protection.
+Least Privilege: Grant only the access required.
+Zero Trust: Never trust implicitly; always verify.
+Continuous Monitoring: Detect and respond to suspicious activities.
+
+Takeaway
+
+As architects, our responsibility is not just to design systems that work under normal conditions, but also to consider how they behave when something goes wrong.
+A good architecture should balance security, scalability, performance, reliability, and cost.
+Security is not a one-time implementation or a final checklist. It is a continuous responsibility throughout the system's lifecycle.
+
+Secure systems are designed, not just protected.
