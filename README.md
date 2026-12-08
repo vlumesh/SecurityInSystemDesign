@@ -1,655 +1,502 @@
-# SecurityInSystemDesign
-Security in System Design
-Refined Content | System Design and Architecture
+# Security in System Design
 
-I've reworked the content to make it sound more natural, professional, and human-written, while keeping the technical depth expected from a Solution Architect.
+> A practical architecture guide to protecting applications, APIs, distributed services, data, and infrastructure throughout the software lifecycle.
 
-The revised version:
+Security is not a feature to add just before release. It influences requirements, service boundaries, identity, data handling, infrastructure, deployment, and operations. This guide explains the core concepts, why they matter, and how to apply them in real system designs.
 
-Removes repetition, filler words, and unnecessary explanations.
-Uses simple, clear English without losing technical accuracy.
-Preserves important security concepts, architectural principles, and examples.
-Improves the flow between topics.
-Adds practical architectural context where useful.
-Keeps the tone suitable for learning, technical presentations, and system design interviews.
-1. Introduction to Security in System Design
+## Table of Contents
 
-Security is a fundamental part of system design. As architects, our responsibility is to build systems that are secure from the beginning, rather than addressing vulnerabilities after deployment.
+1. [Why Security Matters](#1-why-security-matters)
+2. [Security in Distributed Systems](#2-security-in-distributed-systems)
+3. [CIA Triad](#3-cia-triad)
+4. [Threat Modeling with STRIDE](#4-threat-modeling-with-stride)
+5. [Common Attack Vectors](#5-common-attack-vectors)
+6. [Common Attacks and Defenses](#6-common-attacks-and-defenses)
+7. [Security Across the SDLC](#7-security-across-the-sdlc)
+8. [Architectural Security Principles](#8-architectural-security-principles)
+9. [Practical Example: Secure Payment API](#9-practical-example-secure-payment-api)
+10. [System Design Interview Questions](#10-system-design-interview-questions)
+11. [Architecture Review Checklist](#11-architecture-review-checklist)
+12. [Key Takeaways](#12-key-takeaways)
 
-Unlike functional requirements, security does not directly introduce new features. Users may not choose a platform because of its security, but a security breach can quickly destroy their trust.
+---
 
-Security protects sensitive information, business operations, and system availability. A successful cyberattack can result in data loss, financial damage, service disruption, and reputational harm.
+## 1. Why Security Matters
 
-Incidents such as the Equifax breach demonstrate how security weaknesses can affect millions of users and have long-term consequences for organizations.
+Security preserves customer trust and protects business operations. Users may not notice well-designed security controls, but breaches, fraud, data exposure, and outages can quickly damage a platform's reputation.
 
-The key principle is simple: Security must be part of the architecture, not an afterthought.
+Security is a foundational **non-functional requirement** alongside reliability, scalability, performance, and maintainability. A service that is fast but vulnerable to unauthorized transactions or prolonged attacks is not a successful design.
 
-A well-designed system should be scalable, reliable, maintainable, and secure.
+### 1.1 What architects should protect
 
-2. Security in Distributed Systems
+- **Sensitive information:** Personal data, payment records, credentials, and business documents.
+- **Business operations:** Orders, payments, inventory changes, and administrative actions.
+- **System availability:** Critical services during failures and hostile traffic.
+- **Trust:** Users and partner systems must be able to rely on the identity, accuracy, and continuity of interactions.
 
-Distributed systems are more challenging to secure because multiple components communicate across networks.
+### 1.2 Security is a design responsibility
 
-In a monolithic application, much of the communication happens within a single process. In distributed systems, services interact through APIs, message brokers, databases, and external integrations.
+Security decisions belong in architecture discussions: where trust boundaries exist, which identities can access resources, how data is encrypted, what happens if a component is compromised, and how an incident will be detected and contained.
 
-Each interaction introduces a potential security risk.
+> **Key takeaway:** Design systems to reduce the likelihood and impact of security failures, not merely to pass a final security checklist.
 
-For example, consider an e-commerce application with the following services:
+---
 
-User Service
-Order Service
-Payment Service
-Inventory Service
-Notification Service
+## 2. Security in Distributed Systems
 
-These services exchange information over a network. If communication is not properly secured, attackers may intercept data, impersonate services, or gain unauthorized access.
+Distributed applications have more communication paths than a single-process application. APIs, message brokers, service calls, databases, object stores, containers, and third-party integrations create additional points of exposure.
 
-Key Security Considerations
+### 2.1 Understand the attack surface
 
-1. Data Protection
+An **attack surface** is the set of points through which an attacker may interact with or influence a system.
 
-Sensitive data must be protected both during transmission and while stored.
+Typical examples:
 
-Encryption in transit using TLS.
-Encryption at rest for databases, storage, and backups.
-Secure management of encryption keys.
+- Public API endpoints and login pages.
+- Administrative interfaces and remote access services.
+- Service-to-service network connections.
+- Message queues and event consumers.
+- Databases, backups, and object storage.
+- CI/CD pipelines, cloud permissions, and third-party dependencies.
 
-2. Authentication and Authorization
+Reduce unnecessary exposure. A database that only an application needs should generally not be publicly reachable.
 
-Every user and service must have a verified identity.
+### 2.2 Protect data in transit and at rest
 
-Authentication confirms who is making a request.
-Authorization determines what actions they can perform.
-Service-to-service communication should use strong identity verification, such as mutual TLS or workload identities.
+- **In transit:** Use modern TLS for client-to-server and service-to-service connections. Validate certificates and hostnames.
+- **At rest:** Encrypt sensitive database records, disks, object storage, and backups as appropriate to the threat model.
+- **Keys:** Manage encryption keys separately from application code and restrict access to them.
 
-3. API Security
+Encryption helps protect data, but does not replace authorization or secure key management.
 
-APIs are common entry points for attackers.
+### 2.3 Authenticate and authorize every meaningful interaction
 
-Important controls include:
+- **Authentication:** Establish who or what is making the request.
+- **Authorization:** Decide whether that identity may perform the requested action on the specific resource.
 
-Input validation
-Rate limiting
-Authentication and authorization
-Secure communication
-Protection against common API vulnerabilities
+An authenticated customer must still be prevented from accessing another customer's order or payment record. For service-to-service calls, use workload identities, scoped credentials, or mutual TLS where appropriate, and enforce authorization at the receiving service.
 
-4. Infrastructure Security
+### 2.4 Secure the runtime environment
 
-Applications depend on secure infrastructure.
+Use network segmentation, restricted ports, hardened hosts and containers, least-privilege cloud roles, patch management, and monitoring. Assume one component may eventually be compromised and design boundaries to limit lateral movement.
 
-This includes:
+> **Key takeaway:** A private network is not automatically a trusted network. Verify identities and enforce access controls at each boundary.
 
-Network segmentation
-Firewalls and security groups
-Container and server hardening
-Security monitoring
-Regular patching
-Architectural Principle: Defense in Depth
+---
 
-Never rely on a single security control.
+## 3. CIA Triad
 
-For example, even if an attacker bypasses an API gateway, service-level authorization, network restrictions, and database permissions should prevent further unauthorized access.
+The **CIA triad** provides three core objectives for evaluating security: confidentiality, integrity, and availability.
 
-Key takeaway: Secure distributed systems require protection at every layer, from APIs and services to infrastructure and data.
+| Principle | Meaning | Example controls |
+| --- | --- | --- |
+| **Confidentiality** | Prevent unauthorized disclosure of information | Encryption, access controls, MFA, data classification |
+| **Integrity** | Prevent or detect unauthorized or unintended changes | Digital signatures, message authentication codes, database constraints, audit trails |
+| **Availability** | Keep services and data accessible to legitimate users | Redundancy, failover, backups, DDoS protection, recovery plans |
 
-3. CIA Triad: Foundation of System Security
+### 3.1 Confidentiality
 
-The CIA triad represents three fundamental security principles:
+Only authorized identities should access sensitive information. Apply resource-level authorization even after login. Minimize data returned by APIs and avoid logging secrets or full payment details.
 
-Confidentiality
-Integrity
-Availability
+**Example:** A banking API checks that the authenticated user is authorized to view the requested account, not merely that a valid token is present.
 
-These principles help architects evaluate whether a system adequately protects its information and services.
+### 3.2 Integrity
 
-3.1 Confidentiality
+Data should remain accurate and protected from unauthorized modification. Cryptographic hashes can help detect changes when compared with a trusted value; digital signatures or message authentication codes additionally provide authenticity under the appropriate key model.
 
-Confidentiality ensures that sensitive information is accessible only to authorized users and systems.
+**Example:** A payment service must not accept an altered amount or recipient simply because the request came from another internal service.
 
-Examples include:
+### 3.3 Availability
 
-Protecting customer information.
-Restricting access to financial records.
-Preventing unauthorized access to business data.
+Critical systems must withstand routine failures and relevant attacks. Use load balancing, redundancy, capacity headroom, backups, recovery procedures, and traffic protection. Autoscaling can help with legitimate spikes but is not sufficient DDoS protection on its own.
 
-Common security controls:
+**Example:** A payment platform should continue processing requests when an application instance fails, provided dependent services remain available.
 
-Encryption
-Role-Based Access Control (RBAC)
-Multi-Factor Authentication (MFA)
-Identity and Access Management (IAM)
-Least-privilege access
+> **Key takeaway:** A system is not secure if it protects confidentiality but cannot preserve data integrity or remain available to legitimate users.
 
-Example:
+---
 
-In a banking application, customers should only be able to view accounts they are authorized to access.
+## 4. Threat Modeling with STRIDE
 
-Even if a user is authenticated, the application must verify their permission before returning account information.
+**Threat modeling** is a structured way to identify what could go wrong before implementation. It focuses security effort on important assets, trust boundaries, and realistic attack paths.
 
-3.2 Integrity
+### 4.1 Questions to ask
 
-Integrity ensures that information remains accurate, consistent, and protected from unauthorized modification.
+1. What are the most valuable assets: money, credentials, customer data, or service continuity?
+2. Who or what might attack the system?
+3. Where can requests, messages, or users cross trust boundaries?
+4. What could be spoofed, changed, disclosed, or made unavailable?
+5. Which controls reduce the likelihood or impact?
+6. What residual risk remains, and who accepts it?
 
-For example, if a customer transfers ₹5,000, the transaction amount must not be changed during processing.
+### 4.2 STRIDE categories
 
-Common security controls:
+| Category | Threat | Example | Possible control |
+| --- | --- | --- | --- |
+| **S** | Spoofing | Stolen token used to impersonate a user | Strong authentication, token validation, MFA |
+| **T** | Tampering | Payment amount changed in a request | Server-side validation, integrity protection |
+| **R** | Repudiation | Actor denies a sensitive operation | Protected audit trail, reliable identity attribution |
+| **I** | Information disclosure | API returns another customer's data | Resource-level authorization, data minimization |
+| **D** | Denial of service | Endpoint flooded with requests | Rate limits, traffic filtering, capacity protection |
+| **E** | Elevation of privilege | Standard account gains admin capabilities | Least privilege, server-side authorization |
 
-Cryptographic hashes
-Digital signatures
-Message authentication codes
-Database constraints
-Audit logging
+### 4.3 Practical threat-modeling workflow
 
-Example:
+1. Draw a data-flow diagram showing users, services, data stores, and external systems.
+2. Mark trust boundaries, such as internet-to-API and service-to-database.
+3. Identify important assets and entry points.
+4. Apply STRIDE to each relevant component and flow.
+5. Rate threats by impact and likelihood using a consistent method.
+6. Assign mitigations, owners, and verification activities.
+7. Revisit the model when integrations, privileges, or architecture change.
 
-When a payment service sends transaction information to another service, a message authentication code or digital signature can help detect unauthorized changes.
+**Example:** For a payment API, investigate whether a user can alter the amount, replay a request, access another customer's transaction, or bypass authorization through a background worker.
 
-3.3 Availability
+> **Key takeaway:** Finding a weakness on a design diagram is usually easier and less costly than discovering it after production deployment.
 
-Availability ensures that systems and information remain accessible to legitimate users when required.
+---
 
-A system may have strong encryption and authentication, but if users cannot access it during an attack, it is still failing an important security objective.
+## 5. Common Attack Vectors
 
-Common security controls:
+An **attack vector** is a path an attacker uses to compromise a system. Attackers often exploit straightforward gaps rather than sophisticated vulnerabilities.
 
-Load balancing
-Redundancy and failover
-Replication
-Backups and disaster recovery
-DDoS protection
-Monitoring and alerting
+### 5.1 Insecure APIs
 
-Example:
+**Risks:** Missing object-level authorization, weak authentication, unsafe input handling, excessive data exposure, and unbounded requests.
 
-An online payment platform should continue processing transactions even when an application instance fails.
+**Controls:** Authenticate requests, authorize each resource and operation, validate inputs, limit response data, and apply appropriate rate limits.
 
-CIA Triad Summary
-Principle	Objective	Example ControlsConfidentiality	Prevent unauthorized access	Encryption, RBAC, MFA
-Integrity	Prevent unauthorized modification	Hashing, digital signatures
-Availability	Maintain service accessibility	Load balancing, failover, DDoS protection
+### 5.2 Misconfigured infrastructure
 
-Key takeaway: A secure system protects data confidentiality and integrity while maintaining availability for legitimate users.
+**Risks:** Public cloud storage, exposed database ports, default credentials, excessive cloud roles, and unpatched hosts.
 
-4. Threat Modeling: Identifying Security Risks Early
+**Controls:** Secure baselines, configuration scanning, infrastructure-as-code reviews, private endpoints, and patching.
 
-Security design begins by understanding potential threats.
+### 5.3 Weak identity and session management
 
-Threat modeling helps architects identify what needs protection, where vulnerabilities may exist, and how attackers could exploit them.
+**Risks:** Password reuse, missing MFA, insecure sessions, long-lived tokens, and credential leakage.
 
-Instead of waiting for security issues to appear in production, we evaluate possible risks during system design.
+**Controls:** MFA, secure session cookies, short-lived scoped tokens, rotation, revocation mechanisms, and anomaly detection.
 
-Key Questions in Threat Modeling
-What are we protecting?
-Who might attack the system?
-How could an attacker gain access?
-What damage could an attack cause?
-What controls can reduce the risk?
-Identifying the Attack Surface
+### 5.4 Unnecessary network exposure
 
-The attack surface includes all points where an attacker could potentially interact with a system.
+**Risks:** Open administrative ports, unused services, broad security groups, and flat networks.
 
-Examples include:
+**Controls:** Close unused ports, segment networks, restrict management access, and use least-privilege connectivity.
 
-Public APIs
-Login endpoints
-Administrative portals
-Database connections
-Third-party integrations
-Exposed network services
+### 5.5 Supply chain and secrets exposure
 
-A larger attack surface generally creates more opportunities for attackers.
+**Risks:** Vulnerable packages, compromised build pipelines, hardcoded API keys, and overly privileged deployment credentials.
 
-STRIDE Threat Modeling Framework
+**Controls:** Dependency scanning, controlled build permissions, secret scanning, protected pipelines, and centralized secret storage.
 
-STRIDE is a commonly used framework for identifying security threats.
+---
 
-Threat	Description	ExampleS: Spoofing	Impersonating another identity	Using stolen credentials
-T: Tampering	Unauthorized data modification	Changing payment details
-R: Repudiation	Denying an action without reliable evidence	Disputing a transaction with no audit trail
-I: Information Disclosure	Exposing sensitive information	Leaking customer records
-D: Denial of Service	Making services unavailable	Overloading an API
-E: Elevation of Privilege	Gaining unauthorized permissions	A regular user obtaining admin access
-Practical Example: Payment System
+## 6. Common Attacks and Defenses
 
-Consider a payment API.
+### 6.1 Distributed Denial-of-Service (DDoS)
 
-Potential threats include:
+**What it is:** An attacker overwhelms a service or its network capacity to disrupt legitimate traffic.
 
-An attacker using stolen credentials.
-Unauthorized modification of payment amounts.
-Exposure of payment information.
-Excessive API requests causing service disruption.
-A user accessing another customer's transactions.
+**Impact:** Primarily availability.
 
-Threat modeling helps identify these risks and define appropriate controls before implementation.
+**Defenses:** DDoS protection providers, upstream traffic scrubbing, CDN and edge filtering, rate limiting, capacity planning, and tested incident runbooks.
 
-Key takeaway: Threat modeling is most effective when performed early and revisited whenever the architecture changes.
+**Architecture note:** Autoscaling alone may increase cost without stopping a large attack.
 
-5. Common Security Attack Vectors
+### 6.2 Man-in-the-Middle (MITM)
 
-An attack vector is a path or method an attacker uses to compromise a system.
+**What it is:** An attacker intercepts or modifies communication between parties.
 
-Understanding common attack vectors helps architects reduce security risks through better design.
+**Impact:** Confidentiality and integrity.
 
-5.1 Insecure APIs
+**Defenses:** HTTPS/TLS, proper certificate and hostname validation, secure client configuration, and mTLS for selected service-to-service scenarios. Certificate pinning is a specialized choice with operational trade-offs, not a universal requirement.
 
-APIs expose application functionality and data to users, services, and external systems.
+### 6.3 Injection attacks
 
-Common vulnerabilities include:
+**What they are:** Untrusted input is interpreted as a command or query. SQL injection is a common example.
 
-Weak authentication
-Missing authorization checks
-Improper input validation
-Excessive data exposure
-Missing rate limits
+**Impact:** Potential confidentiality, integrity, and availability compromise.
 
-Recommended controls:
+**Defenses:** Parameterized queries, safe APIs, input validation, least-privilege database accounts, and a WAF as an additional layer rather than a substitute for secure coding.
 
-Use strong authentication, enforce authorization at the resource level, validate inputs, and implement appropriate rate limits.
+**Avoid:** Building SQL by concatenating user-supplied strings.
 
-5.2 Infrastructure Misconfiguration
+### 6.4 Spoofing
 
-Security incidents frequently result from incorrect infrastructure configurations.
+**What it is:** Impersonating a trusted user, service, email sender, IP address, or DNS response.
 
-Examples include:
+**Impact:** Undermines identity and trust, often leading to disclosure or tampering.
 
-Publicly accessible cloud storage.
-Open database ports.
-Default credentials.
-Excessive IAM permissions.
-Unpatched servers.
+**Defenses:** Strong identity verification, MFA for users, cryptographic workload identity, token validation, and protocol-specific protections.
 
-Recommended controls:
+### 6.5 Cross-Site Scripting (XSS)
 
-Use secure configuration baselines, automated security scanning, infrastructure-as-code reviews, and least-privilege permissions.
+**What it is:** Untrusted content executes as script in another user's browser.
 
-5.3 Weak Authentication
+**Defenses:** Context-aware output encoding, safe templating, sanitization when rich HTML is necessary, and Content Security Policy as defense in depth.
 
-Poor authentication controls make account compromise easier.
+### 6.6 Broken access control
 
-Examples include:
+**What it is:** A user or service accesses resources or actions beyond its permissions.
 
-Weak passwords
-Missing MFA
-Insecure session handling
-Poor token management
+**Defenses:** Deny-by-default authorization, object-level checks, least privilege, and tests for cross-user and cross-tenant access.
 
-Recommended controls:
+### Attack-to-control summary
 
-Implement MFA, secure session management, short-lived access tokens, and appropriate account protection mechanisms.
+| Attack | Main concern | Primary defenses |
+| --- | --- | --- |
+| DDoS | Availability | Edge filtering, DDoS mitigation, rate limits |
+| MITM | Confidentiality and integrity | TLS, certificate validation |
+| SQL injection | Data and system compromise | Parameterized queries, least privilege |
+| Spoofing | Identity and trust | Strong authentication, identity verification |
+| XSS | Browser-side compromise | Output encoding, safe rendering |
+| Broken access control | Unauthorized actions or disclosure | Resource-level authorization |
 
-5.4 Unnecessary Network Exposure
+---
 
-Every exposed service or open port increases the potential attack surface.
+## 7. Security Across the SDLC
 
-Recommended controls:
+**Shift left** means addressing security earlier in development, while continuing security activities after deployment.
 
-Close unused ports.
-Restrict administrative access.
-Use private networks where possible.
-Apply firewall rules.
-Segment sensitive workloads.
+| Phase | Security focus | Example activities |
+| --- | --- | --- |
+| **Requirements** | Define what must be protected | Data classification, compliance needs, risk requirements |
+| **Design** | Eliminate architectural weaknesses | Threat modeling, trust boundaries, least privilege |
+| **Development** | Avoid common vulnerabilities | Secure coding, code review, dependency hygiene |
+| **Testing** | Verify controls and find weaknesses | SAST, DAST, SCA, fuzzing, penetration testing |
+| **Deployment** | Protect runtime and delivery pipeline | Secret management, configuration checks, image scanning |
+| **Operations** | Detect, respond, and improve | Monitoring, patching, incident response, access reviews |
 
-Key takeaway: Attackers often exploit the weakest accessible component. Reducing the attack surface is an important architectural responsibility.
+### 7.1 Requirements and design
 
-6. Common Cyberattacks and Their Defenses
+Identify sensitive assets, security objectives, data retention rules, and applicable compliance obligations. Map trust boundaries and decide where identity, encryption, and authorization controls belong.
 
-Architects should understand common attack techniques and the controls used to reduce their impact.
+### 7.2 Development
 
-6.1 Distributed Denial-of-Service (DDoS)
+Use parameterized queries, validated inputs, safe output encoding, supported libraries, secure error handling, and peer reviews. Never hardcode credentials or store secrets in source control.
 
-A DDoS attack attempts to make a service unavailable by overwhelming it with traffic or requests.
+### 7.3 Security testing
 
-For example, an attacker may generate large volumes of requests against an e-commerce website, preventing legitimate customers from accessing it.
+- **SAST:** Analyze source or compiled code for security weaknesses.
+- **DAST:** Test a running application from the outside.
+- **SCA:** Identify vulnerable or risky third-party dependencies.
+- **Fuzzing:** Exercise parsers and interfaces with unexpected inputs.
+- **Penetration testing:** Assess realistic exploit paths under an authorized scope.
 
-Security controls:
+These methods complement rather than replace one another.
 
-DDoS protection services
-Traffic filtering and scrubbing
-Rate limiting
-Content Delivery Networks (CDNs)
-Load balancing
-Resilient infrastructure
+### 7.4 Deployment and operations
 
-Autoscaling can help handle legitimate traffic spikes, but it should not be treated as the primary defense against DDoS attacks.
+Use secure CI/CD identities, controlled approvals, managed secrets, hardened images, and configuration validation. After release, monitor security signals, patch vulnerabilities, rotate compromised secrets, and rehearse incident response.
 
-CIA impact: Availability
+> **Key takeaway:** Security is a continuous engineering and operational responsibility, not a one-time release gate.
 
-6.2 Man-in-the-Middle (MITM)
+---
 
-A Man-in-the-Middle attack occurs when an attacker intercepts communication between two parties.
+## 8. Architectural Security Principles
 
-Depending on the attack, they may attempt to read or modify exchanged information.
+### 8.1 Security by design
 
-Security controls:
+Make security requirements explicit during architecture, including data classification, trust boundaries, identity, and failure behavior.
 
-HTTPS with TLS
-Proper certificate validation
-Mutual TLS for service-to-service communication
-Secure network configurations
+### 8.2 Defense in depth
 
-Certificate pinning may be appropriate in specific high-risk applications, but it requires careful operational management.
+Apply independent controls so that one failure does not automatically compromise the entire system.
 
-CIA impact: Confidentiality and Integrity
+```text
+Client
+  |
+  v
+Edge protection / API gateway
+  |
+  v
+Authentication + resource-level authorization
+  |
+  v
+Service identity + network restrictions
+  |
+  v
+Database permissions + encryption + audit logging
+```
 
-6.3 Injection Attacks
+An API gateway does not replace authorization inside services.
 
-Injection attacks occur when untrusted input is interpreted as executable commands or queries.
+### 8.3 Least privilege
 
-SQL injection is a common example.
+Grant each user, workload, and administrator only the permissions necessary for the task. A reporting service with read-only needs should not have database write privileges.
 
-Consider an application that constructs SQL statements by directly combining user input with query text.
+### 8.4 Zero Trust
 
-An attacker may manipulate that input to access or modify unauthorized data.
+**Never trust implicitly; verify explicitly.** Evaluate identity, permissions, and relevant context for access decisions rather than trusting a request merely because it comes from an internal network.
 
-Security controls:
+### 8.5 Secure data handling
 
-Parameterized queries
-Input validation
-Secure coding practices
-Least-privilege database access
-Web Application Firewall (WAF) as an additional protection layer
+Encrypt sensitive data in transit and at rest, restrict access to encryption keys, minimize collected data, and define retention and deletion rules. Avoid putting credentials, tokens, or sensitive personal information into logs.
 
-CIA impact: Confidentiality, Integrity, and potentially Availability
+### 8.6 Secure input and output handling
 
-6.4 Spoofing Attacks
+Treat external inputs as untrusted. Validate input against expected formats and business rules; encode output according to its destination context. Input validation alone does not prevent every injection or XSS issue.
 
-Spoofing involves impersonating a trusted user, system, device, or communication source.
+### 8.7 Monitoring, logging, and incident response
 
-Examples include:
+Collect useful authentication, authorization, configuration, and security events. Protect audit logs against unauthorized modification, alert on suspicious patterns, and maintain clear incident response procedures.
 
-Identity spoofing
-Email spoofing
-IP spoofing
-DNS spoofing
+### 8.8 Resilience and recovery
 
-Security controls:
+Combine backups, tested restores, failover, bounded retries, timeouts, and DDoS protection. Security incidents can become availability incidents, so recovery planning belongs in security architecture.
 
-Strong authentication
-MFA
-Cryptographic identity verification
-Secure DNS configurations
-Appropriate network filtering
+---
 
-CIA impact: Primarily authentication and trust, with potential consequences for confidentiality and integrity.
+## 9. Practical Example: Secure Payment API
 
-Attack Summary
-Attack	Primary Risk	Key DefenseDDoS	Service disruption	DDoS protection, traffic filtering
-MITM	Data interception or modification	TLS, certificate validation
-SQL Injection	Unauthorized database access	Parameterized queries
-Spoofing	Identity impersonation	Strong authentication, MFA
+Consider a payment platform with an API gateway, identity provider, payment service, database, and asynchronous notification worker.
 
-Key takeaway: Understanding how attacks work helps architects select appropriate controls rather than applying security technologies without a clear purpose.
+### 9.1 Simplified architecture
 
-7. Security in the Software Development Lifecycle (SDLC)
+```text
+Customer / Client
+      |
+      v
+HTTPS + Edge / API Gateway
+      |
+      v
+Payment API -- verifies identity and resource permissions
+      |
+      +--> Payment database (restricted access, encrypted storage)
+      |
+      +--> Payment provider (authenticated TLS integration)
+      |
+      +--> Event queue --> Notification worker
 
-Security should be integrated throughout software development rather than introduced just before release.
+Centralized logs, metrics, traces, and security alerts cover all components.
+```
 
-This approach is commonly called Shift Left Security.
+### 9.2 Main risks and controls
 
-The objective is to identify and address vulnerabilities as early as possible.
+| Risk | Control |
+| --- | --- |
+| User views another customer's payment | Enforce ownership/resource-level authorization |
+| Payment amount is manipulated | Validate amount and business rules server-side |
+| Client retries and creates duplicate charges | Use an idempotency key and durable request state |
+| Service credential is leaked | Managed secrets, scoped identity, rotation and revocation |
+| Payment provider becomes unavailable | Timeouts, bounded retries, circuit breaker, reconciliation |
+| Sensitive values appear in logs | Redaction, data minimization, logging reviews |
+| API receives abusive traffic | Edge filtering, rate limits, anomaly detection |
 
-7.1 Requirements Phase
+### 9.3 Example request lifecycle
 
-Identify security requirements alongside functional requirements.
+1. Client establishes a TLS connection.
+2. Gateway and API validate the caller's credentials.
+3. Payment API authorizes the specific operation and customer resource.
+4. Server validates amount, currency, and other business rules.
+5. Idempotency handling prevents duplicate processing of the same logical request.
+6. Payment service communicates securely with the payment provider.
+7. Transaction status is stored with appropriate consistency and audit records.
+8. Notification is queued without exposing sensitive payment details.
+9. Monitoring detects unusual failures, access patterns, or traffic spikes.
 
-Key activities include:
+**Architectural trade-off:** Strong consistency is important for payment state, while notification delivery can often be asynchronous. These decisions should be driven by business requirements and failure scenarios.
 
-Identifying sensitive information.
-Defining security and compliance requirements.
-Assessing potential threats.
-Establishing security objectives.
-7.2 Design Phase
+---
 
-Build security into the architecture.
+## 10. System Design Interview Questions
 
-Key activities include:
+A strong security answer explains **risk → architectural control → trade-off → monitoring/verification**.
 
-Threat modeling
-Defining trust boundaries
-Designing authentication and authorization
-Applying least privilege
-Planning encryption and network segmentation
-7.3 Development Phase
+### 10.1 How would you secure a distributed system?
 
-Developers should follow secure coding practices.
+Start with data classification and trust boundaries. Use authenticated and authorized APIs, workload identity, TLS, secrets management, least-privilege access, network restrictions, and centralized monitoring. Validate the design with threat modeling and security testing.
 
-Key activities include:
+### 10.2 Authentication vs. authorization?
 
-Input validation
-Parameterized database queries
-Secure dependency management
-Avoiding hardcoded credentials
-Secure error handling
-Peer code reviews
-7.4 Testing Phase
+Authentication establishes identity; authorization decides what that identity can do. A valid token does not automatically grant access to every resource.
 
-Security testing should complement functional testing.
+### 10.3 How would you secure microservice communication?
 
-Common techniques include:
+Use TLS, workload identity or mTLS where appropriate, per-service authorization, scoped permissions, and network restrictions. Plan certificate or credential rotation and trace cross-service calls.
 
-SAST: Static Application Security Testing
-DAST: Dynamic Application Security Testing
-SCA: Software Composition Analysis
-Penetration Testing: Simulating attacks to identify vulnerabilities
-Fuzz Testing: Testing applications with unexpected or malformed inputs
-7.5 Deployment Phase
+### 10.4 How would you secure a public API?
 
-Secure the application and its runtime environment.
+Validate identity, authorize each resource, validate input, enforce rate limits, use TLS, minimize data exposure, and monitor suspicious traffic. Consider edge protection and abuse prevention.
 
-Key activities include:
+### 10.5 How would you protect secrets?
 
-Secure secret management
-Infrastructure configuration validation
-Container image scanning
-Least-privilege deployment permissions
-Secure CI/CD pipelines
-7.6 Operations and Maintenance
+Store secrets in a managed vault, restrict access by workload identity, rotate them, prevent logging, scan repositories, and define revocation procedures.
 
-Security continues after deployment.
+### 10.6 How would you approach threat modeling?
 
-Key activities include:
+Draw data flows, identify assets and trust boundaries, apply STRIDE, prioritize risks, assign controls, and verify mitigations through testing and review.
 
-Continuous monitoring
-Vulnerability management
-Security patching
-Dependency updates
-Incident detection and response
-Regular access reviews
-Security Across the SDLC
-Phase	Security FocusRequirements	Identify security needs and risks
-Design	Threat modeling and secure architecture
-Development	Secure coding
-Testing	Vulnerability detection
-Deployment	Secure infrastructure and secrets
-Operations	Monitoring, patching, incident response
+### 10.7 How do you balance security and performance?
 
-Key takeaway: Security is a shared responsibility across architecture, development, testing, deployment, and operations.
+Start from the risk and required controls. Measure the impact of TLS, authorization, logging, and network boundaries. Optimize implementation without removing essential safeguards; document accepted residual risk.
 
-8. Security Best Practices for Architects
+### 10.8 How would you respond to a suspected breach?
 
-A secure architecture is built by consistently applying fundamental security principles.
+Follow the incident response plan: detect and triage, contain affected access or workloads, preserve evidence, investigate, eradicate the cause, recover safely, and complete a post-incident review. Escalation and notification obligations depend on applicable policy and law.
 
-8.1 Security by Design
+---
 
-Security requirements should influence architectural decisions from the beginning.
+## 11. Architecture Review Checklist
 
-For example, authentication, authorization, encryption, and network boundaries should be considered during design rather than added after implementation.
+### Identity and access
 
-8.2 Principle of Least Privilege
+- [ ] Users and workloads have appropriate authentication.
+- [ ] Authorization is enforced per operation and resource.
+- [ ] MFA is applied where appropriate.
+- [ ] Roles and service identities follow least privilege.
+- [ ] Tokens, sessions, and credentials have suitable lifetimes and revocation paths.
 
-Users, applications, and services should receive only the permissions required to perform their tasks.
+### APIs and communication
 
-For example, a reporting service that only reads data should not have permission to modify database records.
+- [ ] TLS is used and certificates are validated.
+- [ ] Public endpoints validate inputs and enforce appropriate limits.
+- [ ] Internal calls do not rely solely on network location for trust.
+- [ ] Error responses do not expose sensitive implementation details.
+- [ ] Idempotency and replay risks are considered for sensitive operations.
 
-8.3 Defense in Depth
+### Data and secrets
 
-Use multiple independent security controls.
+- [ ] Sensitive data is classified and minimized.
+- [ ] Encryption at rest is applied where required.
+- [ ] Keys and secrets are managed securely.
+- [ ] Backups and logs do not expose secrets or sensitive records.
+- [ ] Retention and deletion requirements are documented.
 
-For example:
+### Infrastructure and delivery
 
-API Gateway → Authentication → Service Authorization → Network Controls → Database Permissions
+- [ ] Unused ports and services are disabled.
+- [ ] Network access and cloud permissions are restricted.
+- [ ] Servers, containers, and dependencies are patched.
+- [ ] CI/CD pipelines and deployment identities are protected.
+- [ ] Security testing is integrated into delivery.
 
-If one layer is compromised, other controls should help limit the impact.
+### Operations and resilience
 
-8.4 Encryption
+- [ ] Logs, alerts, and audit trails cover critical security events.
+- [ ] Incident response roles and runbooks are defined.
+- [ ] Recovery, failover, and backup restores are tested.
+- [ ] DDoS and abuse scenarios have been considered.
+- [ ] Threat models and access permissions are reviewed after material changes.
 
-Protect sensitive information during transmission and storage.
+---
 
-TLS for network communication.
-Encryption at rest for sensitive stored data.
-Secure key management and rotation.
-8.5 Secure Infrastructure
+## 12. Key Takeaways
 
-Reduce unnecessary exposure through:
+1. **Security by design:** Include security from requirements and architecture onward.
+2. **CIA triad:** Protect confidentiality, integrity, and availability together.
+3. **Threat modeling:** Identify attack paths and trust boundaries before they become incidents.
+4. **Defense in depth:** Use multiple independent controls and assume individual components can fail.
+5. **Strong identity and authorization:** Verify callers and restrict each action and resource.
+6. **Secure distributed communication:** Protect APIs, service calls, messages, and data stores.
+7. **Shift left and operate securely:** Test early, monitor continuously, patch, and respond.
+8. **Make trade-offs explicit:** Balance risk reduction with performance, cost, and maintainability.
 
-Network segmentation
-Firewalls
-Private endpoints
-Hardened servers and containers
-Regular patching
-8.6 Secure Input and Output Handling
+> **Final thought:** Secure systems are built through consistent architectural decisions, secure engineering practices, and ongoing operational discipline. The objective is to reduce risk, limit impact, and recover effectively when something goes wrong.
 
-Treat external input as untrusted.
+---
 
-Validate incoming data and apply context-appropriate output encoding to prevent vulnerabilities such as injection and cross-site scripting.
+## About this guide
 
-8.7 Monitoring and Audit Logging
-
-Security monitoring helps detect suspicious activity and supports incident investigation.
-
-Important capabilities include:
-
-Centralized logging
-Security alerts
-Audit trails
-Anomaly detection
-Incident response procedures
-
-Sensitive information, such as passwords and access tokens, should never be written to application logs.
-
-8.8 Zero Trust
-
-Zero Trust follows the principle:
-
-Never trust implicitly. Always verify.
-
-Access decisions should consider identity, permissions, device or workload context, and other relevant security signals.
-
-Being inside a corporate network should not automatically grant access to sensitive resources.
-
-Key takeaway: Security requires a combination of sound architecture, secure implementation, and continuous operational controls.
-
-9. Security in System Design Interviews
-
-Security questions in system design interviews test more than knowledge of individual technologies.
-
-Interviewers want to understand how you identify risks, select appropriate controls, and balance security with performance, scalability, usability, and cost.
-
-Common Interview Questions
-How would you design a secure distributed system?
-How do authentication and authorization differ?
-How would you secure communication between microservices?
-What is the CIA triad, and how does it influence architecture?
-How would you perform threat modeling for a payment application?
-How would you protect public APIs from common attacks?
-What is Zero Trust architecture?
-How would you prevent SQL injection?
-How would you secure secrets in a cloud-native application?
-How would you design a system to withstand DDoS attacks?
-How to Structure Your Answers
-
-A good architectural answer should cover five areas:
-
-Risk: What security problem are we addressing?
-Architecture: Which components and trust boundaries are involved?
-Controls: What mechanisms will reduce the risk?
-Trade-offs: How will the controls affect performance, cost, and complexity?
-Operations: How will we monitor and maintain security?
-Example Interview Question
-
-How would you secure communication between microservices?
-
-Sample Answer:
-
-"In a microservices architecture, I would secure service-to-service communication using TLS, with mutual TLS where strong workload identity verification is required.
-
-Each service should have its own identity, and authorization should be enforced based on the permissions required for each operation.
-
-I would also use network segmentation to restrict unnecessary communication between services.
-
-Secrets and certificates should be managed centrally with appropriate rotation policies.
-
-Finally, I would implement centralized monitoring and audit logging to identify suspicious communication patterns.
-
-The goal is to ensure that services communicate securely without relying solely on network-level trust."
-
-This answer demonstrates architectural thinking rather than simply listing security technologies.
-
-10. Summary and Key Takeaways
-
-Security is a fundamental part of system architecture and an ongoing engineering responsibility.
-
-The most important concepts are:
-
-1. Security by Design
-
-Build security into the architecture from the beginning rather than adding it after development.
-
-2. CIA Triad
-
-Protect confidentiality, preserve data integrity, and maintain system availability.
-
-3. Threat Modeling
-
-Identify potential threats, attack surfaces, and vulnerabilities before they become production incidents.
-
-4. Defense in Depth
-
-Use multiple layers of protection to reduce the impact of individual security failures.
-
-5. Secure Distributed Communication
-
-Protect APIs, service-to-service communication, databases, and infrastructure.
-
-6. Shift Left Security
-
-Integrate security into every stage of the software development lifecycle.
-
-7. Continuous Security
-
-Monitor systems, patch vulnerabilities, review access permissions, and respond to emerging threats.
-
-Final Thought
-
-A secure system is not one that simply has firewalls, encryption, or authentication enabled.
-
-It is a system where security is considered in every architectural decision, from how services communicate and data is stored to how access is controlled and incidents are handled.
-
-Good security architecture is about reducing risk without compromising the system's usability, reliability, or scalability.
-
-Next Topic: Authentication and Authorization
-
-The next section will focus on how systems verify identities and control access to resources.
-
-Topics will include:
-
-Authentication vs. Authorization
-Sessions, Cookies, and Tokens
-OAuth 2.0
-OpenID Connect (OIDC)
-JWT
-RBAC and ABAC
-Single Sign-On (SSO)
-Multi-Factor Authentication
-API and Microservices Authentication
-Common Architectural Trade-offs
-What I Changed
-Removed repetitive explanations and conversational fillers such as "Now," "Okay," and "And finally."
-Simplified the language to make it sound like an experienced architect explaining concepts naturally.
-Improved technical accuracy, particularly around TLS, DDoS protection, input validation, and authentication.
-Added practical examples using payment systems, APIs, and microservices.
-Organized the content into sections suitable for revision, teaching, and interview preparation.
-
-The result is a cleaner, more practical Security in System Design reference that can also serve as the foundation for an architecture training session.
+Adapted and expanded from the earlier **Security in System Design** discussion into a GitHub-ready learning and architecture reference. The examples are illustrative; production controls should be selected through threat modeling and organizational requirements.
